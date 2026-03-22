@@ -6,6 +6,7 @@ import ServiceCard from "@/components/ServiceCard";
 import PageHeader from "@/components/PageHeader";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
+import { useCategorySettings } from "@/hooks/useCategorySettings";
 
 interface ServiceVariety {
   id: string;
@@ -18,6 +19,11 @@ interface ServiceVariety {
 const WeddingShop = () => {
   const [varieties, setVarieties] = useState<ServiceVariety[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { settings, loading: settingsLoading } = useCategorySettings(
+    "wedding_shop",
+    "Wedding Shop",
+    "Garlands, festive decorations, and traditional wedding accessories"
+  );
 
   useEffect(() => {
     const fetchVarieties = async () => {
@@ -51,8 +57,8 @@ const WeddingShop = () => {
       <Navbar />
       
       <PageHeader 
-        title="Wedding Shop" 
-        subtitle="Garlands, decorations & wedding accessories for your special day"
+        title={settings.title} 
+        subtitle={settings.subtitle}
       />
 
       <div className="container mx-auto px-4 py-16 flex-1">
@@ -74,8 +80,8 @@ const WeddingShop = () => {
                   description={variety.description || ""}
                   image={variety.image_url || "https://images.unsplash.com/photo-1519225421980-715cb0215aed?w=400"}
                   price={variety.price || undefined}
-                  link={`/booking?service=${encodeURIComponent(variety.name)}`}
-                  buttonText="Book Now"
+                  link={`/service-details/${variety.id}`}
+                  buttonText="View Gallery"
                 />
               </motion.div>
             ))}

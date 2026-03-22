@@ -126,9 +126,9 @@ const Booking = () => {
         const notificationWhatsApp = settings?.find(s => s.setting_key === "notification_whatsapp")?.setting_value;
 
         if (notificationEmail || notificationWhatsApp) {
-          // Note: Supabase functions are not used anymore. 
-          // You should implement Firebase Cloud Functions for notifications.
-          console.log("Notification settings found. Implementing Firebase Cloud Functions is recommended for automated notifications.");
+          // TODO: Implement Firebase Cloud Functions for automated notifications
+          // Current logic only fetches settings; background triggers are needed for real emails/WhatsApp.
+          console.log("Notification settings found: ", { email: notificationEmail, whatsapp: notificationWhatsApp });
         }
       } catch (notificationError) {
         console.error("Notification fetching error:", notificationError);

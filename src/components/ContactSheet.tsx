@@ -142,18 +142,67 @@ const ContactSheet = ({ children }: ContactSheetProps) => {
               </div>
             )}
 
-            {/* Social Links */}
-            <div className="pt-4 border-t border-primary-foreground/10">
-              <p className="text-primary-foreground/60 text-sm mb-3">Follow Us</p>
-              <a 
-                href="https://instagram.com/anjineya_service" 
-                target="_blank" 
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-3 px-4 py-2 rounded-full bg-gradient-to-r from-purple-500/20 to-pink-500/20 hover:from-purple-500/30 hover:to-pink-500/30 transition-colors"
+            <div className="pt-6 border-t border-primary-foreground/10">
+              <p className="text-primary-foreground font-serif text-xl mb-4">Send an Inquiry</p>
+              <form 
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const form = e.target as HTMLFormElement;
+                  const name = (form.elements.namedItem("name") as HTMLInputElement).value;
+                  const phone = (form.elements.namedItem("phone") as HTMLInputElement).value;
+                  const msg = (form.elements.namedItem("message") as HTMLTextAreaElement).value;
+
+                  if (!name || !phone) return;
+
+                  try {
+                    const { addDoc, collection, Timestamp } = await import("firebase/firestore");
+                    const { db } = await import("@/lib/firebase");
+                    await addDoc(collection(db, "bookings"), {
+                      customer_name: name,
+                      mobile: phone,
+                      notes: msg,
+                      service_name: "General Inquiry",
+                      status: "inquiry",
+                      event_date: new Date().toISOString().split('T')[0],
+                      event_time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                      created_at: Timestamp.now(),
+                      updated_at: Timestamp.now()
+                    });
+                    form.reset();
+                    alert("Your inquiry has been sent! We will contact you soon.");
+                  } catch (err) {
+                    console.error("Inquiry error:", err);
+                    alert("Failed to send inquiry. Please try again.");
+                  }
+                }}
+                className="space-y-4"
               >
-                <Instagram className="w-5 h-5 text-pink-400" />
-                <span className="text-primary-foreground">@anjineya_service</span>
-              </a>
+                <input 
+                  name="name"
+                  placeholder="Your Name" 
+                  required
+                  className="w-full px-4 py-2 bg-primary-foreground/10 border border-saffron/20 rounded-lg text-primary-foreground placeholder:text-primary-foreground/40 outline-none focus:border-saffron/50 transition-colors"
+                />
+                <input 
+                  name="phone"
+                  type="tel"
+                  placeholder="Phone Number" 
+                  required
+                  className="w-full px-4 py-2 bg-primary-foreground/10 border border-saffron/20 rounded-lg text-primary-foreground placeholder:text-primary-foreground/40 outline-none focus:border-saffron/50 transition-colors"
+                />
+                <textarea 
+                  name="message"
+                  placeholder="Your Message..." 
+                  rows={3}
+                  className="w-full px-4 py-2 bg-primary-foreground/10 border border-saffron/20 rounded-lg text-primary-foreground placeholder:text-primary-foreground/40 outline-none focus:border-saffron/50 transition-colors resize-none"
+                />
+                <button 
+                  type="submit"
+                  className="w-full py-3 bg-saffron text-maroon font-bold rounded-lg hover:bg-gold transition-colors shadow-lg"
+                >
+                  Send Message
+                </button>
+              </form>
             </div>
 
             {!settings.contact_phone && !settings.contact_email && !settings.contact_address && !settings.whatsapp_number && (

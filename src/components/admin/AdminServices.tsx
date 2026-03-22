@@ -15,6 +15,7 @@ import {
 import { 
   ref, 
   uploadBytes, 
+  uploadBytesResumable,
   getDownloadURL 
 } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -48,7 +49,6 @@ const FIXED_CATEGORIES = [
   { value: "Wedding Mandap", label: "Wedding Mandap" },
   { value: "Lighting", label: "Lighting" },
   { value: "Wedding Shop", label: "Wedding Shop" },
-  { value: "Drums", label: "Drums" },
   { value: "Driving Services", label: "Driving Services" },
   { value: "Other", label: "Other (Create New Service)" },
 ];
@@ -58,6 +58,7 @@ interface Service {
   name: string;
   description: string | null;
   image_url: string | null;
+  gallery?: string[];
   price: string | null;
   category: string | null;
   is_active: boolean;
@@ -72,12 +73,17 @@ const AdminServices = () => {
   const [deleteService, setDeleteService] = useState<Service | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [galleryUploading, setGalleryUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const [newGalleryUrl, setNewGalleryUrl] = useState("");
   const [customCategories, setCustomCategories] = useState<string[]>([]);
   const [form, setForm] = useState({
     name: "",
     description: "",
     image_url: "",
+    gallery: [] as string[],
     price: "",
     category: "",
     is_active: true,
@@ -128,11 +134,13 @@ const AdminServices = () => {
       name: "",
       description: "",
       image_url: "",
+      gallery: [],
       price: "",
       category: "",
       is_active: true,
       display_order: services.length,
     });
+    setNewGalleryUrl("");
     setIsCreating(true);
   };
 
@@ -141,11 +149,13 @@ const AdminServices = () => {
       name: service.name,
       description: service.description || "",
       image_url: service.image_url || "",
+      gallery: service.gallery || [],
       price: service.price || "",
       category: service.category || "",
       is_active: service.is_active,
       display_order: service.display_order,
     });
+    setNewGalleryUrl("");
     setEditingService(service);
   };
 
@@ -164,41 +174,109 @@ const AdminServices = () => {
       return;
     }
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      toast({
-        title: "File too large",
-        description: "Please upload an image smaller than 5MB.",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setUploading(true);
+    setUploadProgress(0);
     try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const storageRef = ref(storage, `services/${fileName}`);
+      // Use our new client-side compression utility
+      const { compressImage } = await import("@/lib/utils");
+      
+      // Simple fake progress for UX during compression
+      const progressInterval = setInterval(() => {
+        setUploadProgress(p => p !== null && p < 90 ? p + 15 : p);
+      }, 100);
 
-      await uploadBytes(storageRef, file);
-      const publicUrl = await getDownloadURL(storageRef);
+      const base64String = await compressImage(file, 800);
+      
+      clearInterval(progressInterval);
+      setUploadProgress(100);
 
-      setForm({ ...form, image_url: publicUrl });
-      toast({ title: "Image uploaded", description: "Image has been uploaded successfully." });
+      // Firestore document size limit is 1MB. Base64 is ~33% larger than binary.
+      // 1MB = ~1,048,576 bytes. We leave some room for other fields.
+      if (base64String.length > 900000) {
+        throw new Error("Image is still too large after compression. Please upload a smaller image.");
+      }
+
+      setForm({ ...form, image_url: base64String });
+      toast({ title: "Image ready", description: "Image optimized and ready to save." });
     } catch (error: any) {
+      console.error("Image processing error:", error);
       toast({
-        title: "Upload failed",
-        description: error.message,
+        title: "Processing failed",
+        description: error.message || "Failed to process image.",
         variant: "destructive",
       });
     } finally {
       setUploading(false);
+      setUploadProgress(null);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
   const removeImage = () => {
     setForm({ ...form, image_url: "" });
+  };
+
+  const addGalleryUrl = () => {
+    if (newGalleryUrl.trim()) {
+      setForm({ ...form, gallery: [...form.gallery, newGalleryUrl.trim()] });
+      setNewGalleryUrl("");
+    }
+  };
+
+  const removeGalleryImage = (index: number) => {
+    setForm({ ...form, gallery: form.gallery.filter((_, i) => i !== index) });
+  };
+
+  const handleGalleryUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const validFiles = Array.from(files).filter(file => allowedTypes.includes(file.type));
+
+    if (validFiles.length !== files.length) {
+      toast({
+        title: "Invalid file type",
+        description: "Some files were skipped. Please upload JPG, PNG, WebP, or GIF images.",
+        variant: "destructive",
+      });
+    }
+
+    if (validFiles.length === 0) return;
+
+    setGalleryUploading(true);
+    try {
+      const { compressImage } = await import("@/lib/utils");
+      
+      const newImages: string[] = [];
+      for (const file of validFiles) {
+        const base64String = await compressImage(file, 800);
+        if (base64String.length <= 900000) {
+          newImages.push(base64String);
+        } else {
+          toast({
+            title: "Image too large",
+            description: `${file.name} is still too large after compression and was skipped.`,
+            variant: "destructive",
+          });
+        }
+      }
+
+      if (newImages.length > 0) {
+        setForm((prev) => ({ ...prev, gallery: [...prev.gallery, ...newImages] }));
+        toast({ title: "Images added", description: `${newImages.length} images added to gallery.` });
+      }
+    } catch (error: any) {
+      console.error("Gallery processing error:", error);
+      toast({
+        title: "Processing failed",
+        description: error.message || "Failed to process images.",
+        variant: "destructive",
+      });
+    } finally {
+      setGalleryUploading(false);
+      if (galleryInputRef.current) galleryInputRef.current.value = '';
+    }
   };
 
   const handleSave = async () => {
@@ -217,6 +295,7 @@ const AdminServices = () => {
           name: form.name,
           description: form.description || null,
           image_url: form.image_url || null,
+          gallery: form.gallery || [],
           price: form.price || null,
           category: form.category || null,
           is_active: form.is_active,
@@ -231,6 +310,7 @@ const AdminServices = () => {
           name: form.name,
           description: form.description || null,
           image_url: form.image_url || null,
+          gallery: form.gallery || [],
           price: form.price || null,
           category: form.category || null,
           is_active: form.is_active,
@@ -408,7 +488,7 @@ const AdminServices = () => {
           <DialogHeader>
             <DialogTitle>{isCreating ? "Add New Service" : "Edit Service"}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
+          <div className="space-y-4 py-4 max-h-[70vh] overflow-y-auto px-1">
             <div>
               <label className="text-sm font-medium mb-2 block">Name *</label>
               <Input
@@ -454,7 +534,13 @@ const AdminServices = () => {
               </div>
             </div>
             <div>
-              <label className="text-sm font-medium mb-2 block">Service Image</label>
+              <label className="text-sm font-medium mb-2 block">Service Image URL or Upload</label>
+              <Input
+                value={form.image_url}
+                onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+                placeholder="Paste an image website link here... OR use upload below"
+                className="mb-4"
+              />
               <input
                 ref={fileInputRef}
                 type="file"
@@ -485,10 +571,12 @@ const AdminServices = () => {
                   className="flex items-center gap-2 px-4 py-8 border-2 border-dashed border-border rounded-lg hover:border-primary/50 hover:bg-secondary/50 transition-colors w-full justify-center"
                 >
                   {uploading ? (
-                    <>
-                      <Loader2 size={20} className="animate-spin" />
-                      <span>Uploading...</span>
-                    </>
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                      <span className="text-sm text-muted-foreground">
+                        {uploadProgress !== null ? `Uploading... ${uploadProgress}%` : "Preparing upload..."}
+                      </span>
+                    </div>
                   ) : (
                     <>
                       <Upload size={20} />
@@ -501,7 +589,60 @@ const AdminServices = () => {
                 JPG, PNG, WebP or GIF. Max 5MB.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            
+            {/* Gallery Images Section */}
+            <div className="pt-2 border-t border-border mt-4">
+              <label className="text-sm font-medium mb-2 block">Gallery Images (Optional)</label>
+              <div className="flex gap-2 mb-3">
+                <Input
+                  value={newGalleryUrl}
+                  onChange={(e) => setNewGalleryUrl(e.target.value)}
+                  placeholder="Paste additional image URL here..."
+                  onKeyDown={(e) => e.key === "Enter" && addGalleryUrl()}
+                />
+                <Button type="button" onClick={addGalleryUrl} variant="secondary">Add</Button>
+                <div className="relative flex-shrink-0">
+                  <input
+                    ref={galleryInputRef}
+                    type="file"
+                    multiple
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    onChange={handleGalleryUpload}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                    disabled={galleryUploading}
+                  />
+                  <Button type="button" variant="outline" disabled={galleryUploading}>
+                    {galleryUploading ? <Loader2 className="animate-spin h-4 w-4" /> : <Upload className="h-4 w-4 mr-2" />}
+                    {galleryUploading ? "" : "Upload"}
+                  </Button>
+                </div>
+              </div>
+              
+              {form.gallery.length > 0 ? (
+                <div className="flex flex-wrap gap-3 mt-2">
+                  {form.gallery.map((url, i) => (
+                    <div key={i} className="relative group">
+                      <img 
+                        src={url} 
+                        alt={`Gallery ${i}`} 
+                        className="w-20 h-20 object-cover rounded-lg border border-border shadow-sm group-hover:opacity-80 transition-opacity" 
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeGalleryImage(i)}
+                        className="absolute -top-2 -right-2 p-1 bg-destructive text-destructive-foreground rounded-full shadow-md hover:scale-110 transition-transform"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">No gallery images added yet.</p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-2 border-t border-border mt-4">
               <input
                 type="checkbox"
                 id="is_active"

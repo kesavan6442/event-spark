@@ -12,7 +12,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    match /services/{service} {
+    match /services/{serviceId} {
       allow read: if true;
       allow write: if isAdmin();
     }

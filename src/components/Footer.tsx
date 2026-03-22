@@ -58,96 +58,107 @@ const Footer = () => {
   };
 
   return (
-    <footer id="contact" className="bg-maroon text-primary-foreground">
-      <div className="container mx-auto px-4 py-12">
-        <div className="grid md:grid-cols-3 gap-8">
+    <footer id="contact" className="relative overflow-hidden py-24 text-primary-foreground" style={{ background: 'linear-gradient(to bottom, hsl(270 50% 18%), hsl(280 40% 22%), hsl(260 60% 12%))' }}>
+      <div className="absolute inset-0 bg-mandala opacity-[0.05] pointer-events-none" />
+      
+      <div className="container mx-auto px-4 relative z-10">
+        <div className="grid md:grid-cols-3 gap-20">
           {/* Brand */}
-          <div>
-            <div className="flex items-center gap-3 mb-4">
-              <img 
-                src="https://tse1.mm.bing.net/th/id/OIP.2g2wAghD2LpXjoJC0461FwHaHa?pid=Api&P=0&h=180" 
-                alt="Anjineya Service Logo" 
-                className="w-12 h-12 rounded-full object-cover border-2 border-saffron"
-              />
-              <span className="text-xl font-serif font-bold">Anjaneya Service</span>
-            </div>
-            <p className="text-primary-foreground/80 text-sm">
-              Premium wedding and event solutions for your special occasions. 
-              Making your celebrations memorable since 2010.
+          <div className="space-y-8">
+            <Link to="/" className="flex items-center gap-5 group">
+              <div className="relative">
+                <div className="relative p-1 rounded-full border-2 border-primary/40 group-hover:border-primary transition-colors duration-500">
+                  <img 
+                    src="https://tse1.mm.bing.net/th/id/OIP.2g2wAghD2LpXjoJC0461FwHaHa?pid=Api&P=0&h=180" 
+                    alt="Anjineya Service Logo" 
+                    className="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover shadow-[0_0_20px_rgba(212,175,55,0.3)] transition-transform duration-700 group-hover:scale-105"
+                  />
+                </div>
+              </div>
+              <span className="text-3xl font-serif font-bold tracking-tighter text-gold">Anjaneya Service</span>
+            </Link>
+            <p className="text-white/70 text-lg leading-relaxed max-w-sm italic">
+              "Excellence in every detail. We curate royal celebrations that leave an eternal impression on your guests and your heart."
             </p>
           </div>
 
           {/* Quick Links */}
           <div>
-            <h4 className="font-serif font-semibold text-lg mb-4">Quick Links</h4>
-            <div className="flex flex-col gap-2">
-              <Link to="/" className="text-primary-foreground/80 hover:text-saffron transition-colors">
-                Home
-              </Link>
-              <Link to="/services" className="text-primary-foreground/80 hover:text-saffron transition-colors">
-                Services
-              </Link>
-              <Link to="/mandap" className="text-primary-foreground/80 hover:text-saffron transition-colors">
-                Wedding Mandap
-              </Link>
-              <Link to="/lighting" className="text-primary-foreground/80 hover:text-saffron transition-colors">
-                Lighting
-              </Link>
+            <h4 className="font-serif font-bold text-2xl mb-10 uppercase tracking-[0.2em] text-gold">The Empire</h4>
+            <div className="flex flex-col gap-5">
+              {[
+                { name: "Home", path: "/" },
+                { name: "Services", path: "/services" },
+                { name: "Wedding Mandap", path: "/mandap" },
+                { name: "Lighting", path: "/lighting" }
+              ].map((link) => (
+                <Link 
+                  key={link.name}
+                  to={link.path} 
+                  className="text-white/80 hover:text-gold transition-all duration-300 flex items-center gap-3 hover:translate-x-3 text-lg font-medium"
+                >
+                  <div className="w-2 h-2 rounded-full bg-gold/60" />
+                  {link.name}
+                </Link>
+              ))}
             </div>
           </div>
 
           {/* Contact */}
           <div>
-            <h4 className="font-serif font-semibold text-lg mb-4">Contact Us</h4>
-            <div className="flex flex-col gap-3">
+            <h4 className="font-serif font-bold text-2xl mb-10 uppercase tracking-[0.2em] text-gold">Royal Court</h4>
+            <div className="flex flex-col gap-8">
               {settings.contact_phone && (
                 <a 
                   href={`tel:${settings.contact_phone}`} 
-                  className="flex items-center gap-3 text-primary-foreground/80 hover:text-saffron transition-colors"
+                  className="flex items-center gap-5 text-white/80 hover:text-gold transition-all group"
                 >
-                  <Phone size={18} />
-                  <span>{settings.contact_phone}</span>
+                  <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center group-hover:bg-primary/40 transition-colors border border-primary/20 shadow-inner">
+                    <Phone size={24} className="text-gold" />
+                  </div>
+                  <span className="text-xl font-medium tracking-wide">{settings.contact_phone}</span>
                 </a>
               )}
               {settings.whatsapp_number && (
                 <button 
                   onClick={handleWhatsAppClick}
-                  className="flex items-center gap-3 text-primary-foreground/80 hover:text-saffron transition-colors text-left"
+                  className="flex items-center gap-5 text-white/80 hover:text-gold transition-all group text-left"
                 >
-                  <MessageCircle size={18} />
-                  <span>WhatsApp: {settings.whatsapp_number}</span>
+                  <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center group-hover:bg-primary/40 transition-colors border border-primary/20 shadow-inner">
+                    <MessageCircle size={24} className="text-gold" />
+                  </div>
+                  <span className="text-xl font-medium tracking-wide">{settings.whatsapp_number}</span>
                 </button>
               )}
-              {settings.contact_email && (
-                <a 
-                  href={`mailto:${settings.contact_email}`} 
-                  className="flex items-center gap-3 text-primary-foreground/80 hover:text-saffron transition-colors"
-                >
-                  <Mail size={18} />
-                  <span>{settings.contact_email}</span>
-                </a>
-              )}
               {settings.contact_address && (
-                <div className="flex items-start gap-3 text-primary-foreground/80">
-                  <MapPin size={18} className="flex-shrink-0 mt-1" />
-                  <span className="whitespace-pre-line">{settings.contact_address}</span>
+                <div className="flex items-start gap-5 text-white/80">
+                  <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 border border-primary/20 shadow-inner">
+                    <MapPin size={24} className="text-gold" />
+                  </div>
+                  <span className="whitespace-pre-line text-lg leading-relaxed pt-1.5 italic">{settings.contact_address}</span>
                 </div>
               )}
               <a 
                 href="https://instagram.com/anjineya_service" 
                 target="_blank" 
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 text-primary-foreground/80 hover:text-saffron transition-colors"
+                className="flex items-center gap-5 text-white/80 hover:text-gold transition-all group"
               >
-                <Instagram size={18} />
-                <span>@anjaneya_service</span>
+                <div className="w-12 h-12 rounded-full bg-white/10 flex items-center justify-center group-hover:bg-primary/40 transition-colors border border-primary/20 shadow-inner">
+                  <Instagram size={24} className="text-gold" />
+                </div>
+                <span className="text-xl font-medium tracking-wide">@anjaneya_service</span>
               </a>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-primary-foreground/20 mt-8 pt-8 text-center text-primary-foreground/60 text-sm">
-          <p>© 2024 Anjineya Service. All rights reserved.</p>
+        <div className="border-t border-primary/20 mt-24 pt-12 flex flex-col md:flex-row justify-between items-center gap-8 text-white/40 text-sm tracking-widest uppercase">
+          <p>© {new Date().getFullYear()} Anjineya Service. All rights reserved.</p>
+          <div className="flex gap-12">
+            <Link to="/privacy" className="hover:text-gold transition-colors">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-gold transition-colors">Terms of Service</Link>
+          </div>
         </div>
       </div>
     </footer>

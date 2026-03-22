@@ -7,6 +7,14 @@ import ServiceCard from "@/components/ServiceCard";
 import PageHeader from "@/components/PageHeader";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
+import { useCategorySettings } from "@/hooks/useCategorySettings";
+
+const CATEGORY_MAP: Record<string, string> = {
+  "Wedding Mandap": "wedding_mandap",
+  "Lighting": "lighting",
+  "Wedding Shop": "wedding_shop",
+  "Driving Services": "driving_services",
+};
 
 interface ServiceVariety {
   id: string;
@@ -22,6 +30,13 @@ const ServiceVariety = () => {
   const [isLoading, setIsLoading] = useState(true);
   
   const decodedCategory = category ? decodeURIComponent(category) : "";
+  const categoryKey = CATEGORY_MAP[decodedCategory] || decodedCategory.toLowerCase().replace(/\s+/g, "_");
+
+  const { settings, loading: settingsLoading } = useCategorySettings(
+    categoryKey,
+    `${decodedCategory} Varieties`,
+    `Explore our ${decodedCategory.toLowerCase()} options`
+  );
 
   useEffect(() => {
     const fetchVarieties = async () => {
@@ -57,8 +72,8 @@ const ServiceVariety = () => {
       <Navbar />
       
       <PageHeader 
-        title={`${decodedCategory} Varieties`}
-        subtitle={`Explore our ${decodedCategory.toLowerCase()} options`}
+        title={settings.title}
+        subtitle={settings.subtitle}
       />
 
       <div className="container mx-auto px-4 py-16 flex-1">
@@ -80,8 +95,8 @@ const ServiceVariety = () => {
                   description={variety.description || ""}
                   image={variety.image_url || "https://images.unsplash.com/photo-1519225421980-715cb0215aed?w=400"}
                   price={variety.price || undefined}
-                  link={`/booking?service=${encodeURIComponent(variety.name)}`}
-                  buttonText="Book Now"
+                  link={`/service-details/${variety.id}`}
+                  buttonText="View Gallery"
                 />
               </motion.div>
             ))}

@@ -7,7 +7,8 @@ import {
   CalendarDays,
   Sparkles,
   Settings,
-  FolderOpen
+  FolderOpen,
+  LayoutDashboard
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -16,12 +17,13 @@ import AdminBookings from "@/components/admin/AdminBookings";
 import AdminServices from "@/components/admin/AdminServices";
 import AdminSettings from "@/components/admin/AdminSettings";
 import AdminCategories from "@/components/admin/AdminCategories";
+import AdminDashboard from "@/components/admin/AdminDashboard";
 
 const Admin = () => {
   const navigate = useNavigate();
   const { user, isAdmin, isLoading: authLoading, signOut } = useAuth();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState("bookings");
+  const [activeTab, setActiveTab] = useState("dashboard");
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -89,6 +91,10 @@ const Admin = () => {
         >
           <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
             <TabsList className="mb-8 bg-card border border-border">
+              <TabsTrigger value="dashboard" className="flex items-center gap-2">
+                <LayoutDashboard size={16} />
+                Dashboard
+              </TabsTrigger>
               <TabsTrigger value="bookings" className="flex items-center gap-2">
                 <CalendarDays size={16} />
                 Bookings
@@ -106,6 +112,10 @@ const Admin = () => {
                 Settings
               </TabsTrigger>
             </TabsList>
+
+            <TabsContent value="dashboard">
+              <AdminDashboard onTabChange={setActiveTab} />
+            </TabsContent>
 
             <TabsContent value="bookings">
               <AdminBookings />

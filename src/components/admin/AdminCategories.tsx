@@ -16,6 +16,7 @@ import {
 import { 
   ref, 
   uploadBytes, 
+  uploadBytesResumable,
   getDownloadURL 
 } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -51,12 +52,6 @@ const DEFAULT_CATEGORIES: CategoryConfig[] = [
     defaultImage: "https://tse2.mm.bing.net/th?id=OIF.9bdzH5sI%2fOHHuOQR9qMWOQ&pid=Api&P=0&h=180",
   },
   {
-    key: "drums",
-    defaultTitle: "Drums",
-    defaultDescription: "Traditional & wedding drums for ceremonies",
-    defaultImage: "https://tastysnack.in/wp-content/uploads/2022/12/Kerala-Bride-Played-Drum-During-Wedding-Gone-Viral-4-1120x728.jpg",
-  },
-  {
     key: "driving_services",
     defaultTitle: "Driving Services",
     defaultDescription: "Professional drivers for your events",
@@ -76,6 +71,7 @@ const AdminCategories = () => {
   const [saving, setSaving] = useState<string | null>(null);
   const [editingCategory, setEditingCategory] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const fileInputRefs = useRef<{ [key: string]: HTMLInputElement | null }>({});
 
   const [categories, setCategories] = useState<{ [key: string]: CategoryData }>({});
@@ -156,34 +152,36 @@ const AdminCategories = () => {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      toast({
-        title: "File too large",
-        description: "Please upload an image smaller than 5MB.",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setUploading(key);
+    setUploadProgress(0);
     try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const storageRef = ref(storage, `categories/${fileName}`);
+      const { compressImage } = await import("@/lib/utils");
+      
+      const progressInterval = setInterval(() => {
+        setUploadProgress(p => p !== null && p < 90 ? p + 15 : p);
+      }, 100);
 
-      await uploadBytes(storageRef, file);
-      const publicUrl = await getDownloadURL(storageRef);
+      const base64String = await compressImage(file, 800);
+      
+      clearInterval(progressInterval);
+      setUploadProgress(100);
 
-      setEditForm({ ...editForm, image: publicUrl });
-      toast({ title: "Image uploaded successfully" });
+      if (base64String.length > 900000) {
+        throw new Error("Image is still too large after compression. Please upload a smaller image.");
+      }
+
+      setEditForm({ ...editForm, image: base64String });
+      toast({ title: "Image ready", description: "Image optimized and ready to save." });
     } catch (error: any) {
+      console.error("Image processing error:", error);
       toast({
-        title: "Upload failed",
-        description: error.message,
+        title: "Processing failed",
+        description: error.message || "Failed to process image.",
         variant: "destructive",
       });
     } finally {
       setUploading(null);
+      setUploadProgress(null);
       if (fileInputRefs.current[key]) fileInputRefs.current[key]!.value = '';
     }
   };
@@ -320,7 +318,13 @@ const AdminCategories = () => {
                       />
                     </div>
                     <div>
-                      <label className="text-sm font-medium mb-2 block">Image</label>
+                      <label className="text-sm font-medium mb-2 block">Image URL or Upload</label>
+                      <Input
+                        value={editForm.image}
+                        onChange={(e) => setEditForm({ ...editForm, image: e.target.value })}
+                        placeholder="Paste image URL here... OR use upload below"
+                        className="mb-4"
+                      />
                       <input
                         ref={(el) => (fileInputRefs.current[defaultCat.key] = el)}
                         type="file"
@@ -340,9 +344,14 @@ const AdminCategories = () => {
                           onClick={() => fileInputRefs.current[defaultCat.key]?.click()}
                           disabled={isUploading}
                         >
-                          {isUploading ? (
-                            <Loader2 size={16} className="animate-spin mr-2" />
-                          ) : (
+                          {uploading === defaultCat.key ? (
+                        <div className="flex flex-col items-center gap-1">
+                          <Loader2 className="animate-spin" size={16} />
+                          <span className="text-[10px] text-muted-foreground">
+                            {uploadProgress !== null ? `${uploadProgress}%` : "..."}
+                          </span>
+                        </div>
+                      ) : (
                             <Upload size={16} className="mr-2" />
                           )}
                           Upload New

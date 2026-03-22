@@ -6,6 +6,7 @@ import ServiceCard from "@/components/ServiceCard";
 import PageHeader from "@/components/PageHeader";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
+import { useCategorySettings } from "@/hooks/useCategorySettings";
 
 interface ServiceVariety {
   id: string;
@@ -18,6 +19,11 @@ interface ServiceVariety {
 const Lighting = () => {
   const [varieties, setVarieties] = useState<ServiceVariety[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { settings, loading: settingsLoading } = useCategorySettings(
+    "lighting",
+    "Professional Lighting Services",
+    "Decorative lighting for weddings, parties, and corporate events"
+  );
 
   useEffect(() => {
     const fetchVarieties = async () => {
@@ -74,8 +80,8 @@ const Lighting = () => {
                   description={variety.description || ""}
                   image={variety.image_url || "https://images.unsplash.com/photo-1504196606672-aef5c9cefc92?w=400"}
                   price={variety.price || undefined}
-                  link={`/booking?service=${encodeURIComponent(variety.name)}`}
-                  buttonText="Book Now"
+                  link={`/service-details/${variety.id}`}
+                  buttonText="View Gallery"
                 />
               </motion.div>
             ))}

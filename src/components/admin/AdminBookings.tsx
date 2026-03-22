@@ -57,6 +57,7 @@ const statusColors: Record<string, string> = {
   pending: "bg-yellow-100 text-yellow-800",
   confirmed: "bg-green-100 text-green-800",
   cancelled: "bg-red-100 text-red-800",
+  inquiry: "bg-purple-100 text-purple-800",
   completed: "bg-blue-100 text-blue-800",
 };
 
@@ -186,7 +187,7 @@ const AdminBookings = () => {
           <span className="text-sm font-medium">Filter by Status:</span>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {["all", "pending", "confirmed", "cancelled", "completed"].map((status) => (
+          {["all", "pending", "inquiry", "confirmed", "cancelled", "completed"].map((status) => (
             <button
               key={status}
               onClick={() => setStatusFilter(status)}
@@ -310,6 +311,7 @@ const AdminBookings = () => {
                 className="w-full px-4 py-3 bg-background rounded-xl border border-border text-foreground focus:ring-2 focus:ring-primary focus:border-transparent transition-all"
               >
                 <option value="pending">Pending</option>
+                <option value="inquiry">Inquiry</option>
                 <option value="confirmed">Confirmed</option>
                 <option value="cancelled">Cancelled</option>
                 <option value="completed">Completed</option>

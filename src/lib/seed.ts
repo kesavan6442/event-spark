@@ -72,7 +72,21 @@ const DEFAULT_SETTINGS = [
   { key: "about_text", value: "Premium wedding and event solutions since 2010. We specialize in Mandaps, Lighting, and complete event management.", description: "About Section Text" }
 ];
 
-export const seedFirestore = async () => {
+export const seedAdminRole = async (userId: string) => {
+  try {
+    const adminRef = doc(db, "user_roles", userId);
+    await setDoc(adminRef, {
+      role: "admin",
+      updated_at: Timestamp.now()
+    });
+    return { success: true, message: "Admin role granted successfully!" };
+  } catch (error: any) {
+    console.error("Failed to grant admin role:", error);
+    return { success: false, message: error.message };
+  }
+};
+
+export const seedFirestore = async (adminUserId?: string) => {
   console.log("Starting Firestore seed...");
   
   try {
@@ -99,6 +113,12 @@ export const seedFirestore = async () => {
       });
     }
     console.log("Site settings seeded successfully.");
+
+    // Optionally seed admin role
+    if (adminUserId) {
+      await seedAdminRole(adminUserId);
+      console.log("Admin role seeded for user:", adminUserId);
+    }
 
     return { success: true, message: "Foundation data seeded successfully!" };
   } catch (error: any) {

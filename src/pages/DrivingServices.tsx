@@ -6,6 +6,7 @@ import ServiceCard from "@/components/ServiceCard";
 import PageHeader from "@/components/PageHeader";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
+import { useCategorySettings } from "@/hooks/useCategorySettings";
 
 interface ServiceVariety {
   id: string;
@@ -18,6 +19,11 @@ interface ServiceVariety {
 const DrivingServices = () => {
   const [varieties, setVarieties] = useState<ServiceVariety[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const { settings, loading: settingsLoading } = useCategorySettings(
+    "driving_services",
+    "Driving Services",
+    "Professional drivers for your events and special occasions"
+  );
 
   useEffect(() => {
     const fetchVarieties = async () => {
@@ -51,8 +57,8 @@ const DrivingServices = () => {
       <Navbar />
       
       <PageHeader 
-        title="Driving Services" 
-        subtitle="Professional drivers for your events and special occasions"
+        title={settings.title} 
+        subtitle={settings.subtitle}
       />
 
       <div className="container mx-auto px-4 py-16 flex-1">
@@ -74,8 +80,8 @@ const DrivingServices = () => {
                   description={variety.description || ""}
                   image={variety.image_url || "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=400"}
                   price={variety.price || undefined}
-                  link={`/booking?service=${encodeURIComponent(variety.name)}`}
-                  buttonText="Book Now"
+                  link={`/service-details/${variety.id}`}
+                  buttonText="View Gallery"
                 />
               </motion.div>
             ))}

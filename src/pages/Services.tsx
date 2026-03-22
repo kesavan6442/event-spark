@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ServiceCard from "@/components/ServiceCard";
-import { db } from "@/lib/firebase";
+import { db, getCategorySettings } from "@/lib/firebase";
 import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 
 interface CategoryConfig {
@@ -37,13 +37,6 @@ const DEFAULT_CATEGORIES: CategoryConfig[] = [
     link: "/wedding-shop",
   },
   {
-    key: "drums",
-    defaultTitle: "Drums",
-    defaultDescription: "Traditional & wedding drums for ceremonies",
-    defaultImage: "https://tastysnack.in/wp-content/uploads/2022/12/Kerala-Bride-Played-Drum-During-Wedding-Gone-Viral-4-1120x728.jpg",
-    link: "/drums",
-  },
-  {
     key: "driving_services",
     defaultTitle: "Driving Services",
     defaultDescription: "Professional drivers for your events",
@@ -72,31 +65,21 @@ const Services = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        // Fetch category settings from site_settings
-        const settingsRef = collection(db, "site_settings");
-        const qSettings = query(
-          settingsRef, 
-          where("setting_key", ">=", "category_"), 
-          where("setting_key", "<=", "category_" + "\uf8ff")
-        );
+        // Fetch category settings from site_settings using consolidated logic
+        const [mandap, lighting, shop, driving] = await Promise.all([
+          getCategorySettings('wedding_mandap'),
+          getCategorySettings('lighting'),
+          getCategorySettings('wedding_shop'),
+          getCategorySettings('driving_services')
+        ]);
         
-        const settingsSnapshot = await getDocs(qSettings);
-        const settingsData = settingsSnapshot.docs.map(doc => doc.data());
-
-        if (settingsData) {
-          const settings: CategorySettings = {};
-          settingsData.forEach((s: any) => {
-            const match = s.setting_key.match(/^category_(.+)_(title|description|image)$/);
-            if (match) {
-              const [, catKey, field] = match;
-              if (!settings[catKey]) {
-                settings[catKey] = { title: "", description: "", image: "" };
-              }
-              settings[catKey][field as "title" | "description" | "image"] = s.setting_value || "";
-            }
-          });
-          setCategorySettings(settings);
-        }
+        const settings: CategorySettings = {};
+        if (mandap) settings['wedding_mandap'] = mandap as any;
+        if (lighting) settings['lighting'] = lighting as any;
+        if (shop) settings['wedding_shop'] = shop as any;
+        if (driving) settings['driving_services'] = driving as any;
+        
+        setCategorySettings(settings);
 
         // Fetch services with "Other" category
         const servicesRef = collection(db, "services");

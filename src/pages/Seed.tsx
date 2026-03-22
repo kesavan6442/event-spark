@@ -4,14 +4,17 @@ import { Link } from "react-router-dom";
 import { seedFirestore } from "@/lib/seed";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/hooks/useAuth";
 
 const Seed = () => {
+  const { user } = useAuth();
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [message, setMessage] = useState("");
 
   const handleSeed = async () => {
     setStatus("loading");
-    const result = await seedFirestore();
+    // Pass user UID to grant admin role during seed if logged in
+    const result = await seedFirestore(user?.uid);
     if (result.success) {
       setStatus("success");
       setMessage(result.message);

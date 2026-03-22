@@ -28,13 +28,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const checkAdminRole = async (userId: string) => {
     try {
+      console.log("Checking admin role for user:", userId);
       const docRef = doc(db, "user_roles", userId);
       const docSnap = await getDoc(docRef);
       
       if (docSnap.exists()) {
         const data = docSnap.data();
+        console.log("Admin role data found:", data);
         return data.role === "admin";
       }
+      console.log("No admin role document found for user:", userId);
       return false;
     } catch (error) {
       console.error("Error checking admin role:", error);
@@ -60,7 +63,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signIn = async (email: string, password: string) => {
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      // Update last login for analytics
+      const { setDoc, doc, serverTimestamp } = await import("firebase/firestore");
+      await setDoc(doc(db, "users", userCredential.user.uid), {
+        last_login: serverTimestamp()
+      }, { merge: true });
       return { error: null };
     } catch (error) {
       return { error: error as Error };
@@ -69,11 +77,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signUp = async (email: string, password: string, fullName: string) => {
     try {
+      const { setDoc, doc, serverTimestamp } = await import("firebase/firestore");
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(userCredential.user, {
         displayName: fullName
       });
-      // Note: You might want to create a user document in Firestore here if needed
+      
+      // Create user profile in Firestore for analytics
+      await setDoc(doc(db, "users", userCredential.user.uid), {
+        email,
+        full_name: fullName,
+        created_at: serverTimestamp(),
+        last_login: serverTimestamp()
+      });
+
       return { error: null };
     } catch (error) {
       return { error: error as Error };
