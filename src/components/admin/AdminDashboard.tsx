@@ -10,8 +10,8 @@ import {
   BarChart3,
   Calendar
 } from "lucide-react";
-import { db, getUsersCount } from "@/lib/firebase";
-import { collection, getDocs, query, limit, orderBy } from "firebase/firestore";
+import { db, getUsersCount, getRecentUsers } from "@/lib/firebase";
+import { collection, getDocs, query, orderBy } from "firebase/firestore";
 import { motion, AnimatePresence } from "framer-motion";
 
 const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }) => {
@@ -33,11 +33,12 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const [bookingsSnap, servicesSnap, usersCount] = await Promise.all([
-          getDocs(collection(db, "bookings")),
+        const [bookingsSnap, servicesSnap, usersSnap] = await Promise.all([
+          getDocs(query(collection(db, "bookings"), orderBy("created_at", "desc"))),
           getDocs(collection(db, "services")),
-          getUsersCount()
+          getRecentUsers(5)
         ]);
+        const usersCount = await getUsersCount();
 
         const totalBookings = bookingsSnap.size;
         const bookingsData = bookingsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
@@ -49,7 +50,8 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
         const timelineData: Record<string, number> = {};
 
         bookingsData.forEach((b: any) => {
-          const createdAt = b.created_at?.toDate ? b.created_at.toDate() : new Date();
+          const createdAt = b.created_at?.toDate ? b.created_at.toDate() : 
+                           (b.created_at?.seconds ? new Date(b.created_at.seconds * 1000) : new Date());
           let label = "";
 
           if (timeFilter === 'daily') {
@@ -63,6 +65,7 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
 
           timelineData[label] = (timelineData[label] || 0) + 1;
 
+          // Revenue parsing from notes: looking for ₹ symbol followed by numbers
           const priceStr = b.notes?.match(/₹([\d,]+)/)?.[1]?.replace(/,/g, '');
           const price = priceStr ? parseInt(priceStr) : 0;
           
@@ -84,13 +87,9 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
           .sort((a, b) => b.count - a.count)
           .slice(0, 5);
 
-        const recentQuery = query(collection(db, "bookings"), orderBy("created_at", "desc"), limit(5));
-        const recentSnap = await getDocs(recentQuery);
-        const recent = recentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-
-        const usersQuery = query(collection(db, "users"), orderBy("created_at", "desc"), limit(5));
-        const usersSnap = await getDocs(usersQuery);
-        const recentUsers = usersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        // We already have the sorted bookings and users
+        const recent = bookingsData.slice(0, 5);
+        const recentUsers = usersSnap;
 
         setStats({
           bookings: totalBookings,

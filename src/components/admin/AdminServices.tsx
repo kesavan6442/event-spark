@@ -177,27 +177,32 @@ const AdminServices = () => {
     setUploading(true);
     setUploadProgress(0);
     try {
-      // Use our new client-side compression utility
-      const { compressImage } = await import("@/lib/utils");
-      
-      // Simple fake progress for UX during compression
-      const progressInterval = setInterval(() => {
-        setUploadProgress(p => p !== null && p < 90 ? p + 15 : p);
-      }, 100);
+      const storageRef = ref(storage, `services/${Date.now()}_${file.name}`);
+      const uploadTask = uploadBytesResumable(storageRef, file);
 
-      const base64String = await compressImage(file, 800);
-      
-      clearInterval(progressInterval);
-      setUploadProgress(100);
-
-      // Firestore document size limit is 1MB. Base64 is ~33% larger than binary.
-      // 1MB = ~1,048,576 bytes. We leave some room for other fields.
-      if (base64String.length > 900000) {
-        throw new Error("Image is still too large after compression. Please upload a smaller image.");
-      }
-
-      setForm({ ...form, image_url: base64String });
-      toast({ title: "Image ready", description: "Image optimized and ready to save." });
+      uploadTask.on(
+        "state_changed",
+        (snapshot) => {
+          const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+          setUploadProgress(progress);
+        },
+        (error) => {
+          console.error("Upload error:", error);
+          toast({
+            title: "Upload failed",
+            description: error.message,
+            variant: "destructive",
+          });
+          setUploading(false);
+        },
+        async () => {
+          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+          setForm({ ...form, image_url: downloadURL });
+          setUploading(false);
+          setUploadProgress(null);
+          toast({ title: "Image uploaded", description: "Image has been saved to cloud storage." });
+        }
+      );
     } catch (error: any) {
       console.error("Image processing error:", error);
       toast({
@@ -205,9 +210,8 @@ const AdminServices = () => {
         description: error.message || "Failed to process image.",
         variant: "destructive",
       });
-    } finally {
       setUploading(false);
-      setUploadProgress(null);
+    } finally {
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
@@ -246,26 +250,16 @@ const AdminServices = () => {
 
     setGalleryUploading(true);
     try {
-      const { compressImage } = await import("@/lib/utils");
-      
-      const newImages: string[] = [];
-      for (const file of validFiles) {
-        const base64String = await compressImage(file, 800);
-        if (base64String.length <= 900000) {
-          newImages.push(base64String);
-        } else {
-          toast({
-            title: "Image too large",
-            description: `${file.name} is still too large after compression and was skipped.`,
-            variant: "destructive",
-          });
-        }
-      }
+      const uploadPromises = validFiles.map(async (file) => {
+        const storageRef = ref(storage, `gallery/${Date.now()}_${file.name}`);
+        await uploadBytes(storageRef, file);
+        return getDownloadURL(storageRef);
+      });
 
-      if (newImages.length > 0) {
-        setForm((prev) => ({ ...prev, gallery: [...prev.gallery, ...newImages] }));
-        toast({ title: "Images added", description: `${newImages.length} images added to gallery.` });
-      }
+      const urls = await Promise.all(uploadPromises);
+      
+      setForm((prev) => ({ ...prev, gallery: [...prev.gallery, ...urls] }));
+      toast({ title: "Images added", description: `${urls.length} images uploaded to gallery.` });
     } catch (error: any) {
       console.error("Gallery processing error:", error);
       toast({

@@ -36,20 +36,54 @@ const AdminSettings = () => {
     setLoading(true);
     try {
       const settingsRef = collection(db, "site_settings");
+      // Order by key and fetch all settings
       const q = query(settingsRef, orderBy("setting_key"));
       const querySnapshot = await getDocs(q);
       
-      const data = querySnapshot.docs.map(doc => ({
+      const allData = querySnapshot.docs.map(doc => ({
         id: doc.id,
         ...doc.data()
       })) as Setting[];
 
-      setSettings(data);
+      // Filter out category-specific settings because they are managed in the Categories tab
+      const generalSettings = allData.filter(setting => !setting.setting_key.startsWith("category_"));
       
+      // Ensure all settings defined in settingLabels are present at least as empty strings
       const initialData: Record<string, string> = {};
-      data.forEach((setting) => {
+      Object.keys(settingLabels).forEach(key => {
+        initialData[key] = "";
+      });
+
+      // Merge with data from Firestore
+      generalSettings.forEach((setting) => {
         initialData[setting.setting_key] = setting.setting_value || "";
       });
+
+      // Create a list of settings to display: labels first, then anything else from DB
+      const displaySettings: Setting[] = [];
+      const usedKeys = new Set<string>();
+
+      // 1. Add settings defined in settingLabels first (in order)
+      Object.entries(settingLabels).forEach(([key, config]) => {
+        const found = generalSettings.find(s => s.setting_key === key);
+        displaySettings.push({
+          id: found?.id || key,
+          setting_key: key,
+          setting_value: initialData[key],
+          description: config.description || found?.description || null
+        });
+        usedKeys.add(key);
+      });
+
+      // 2. Add any other general settings found in DB
+      generalSettings.forEach(s => {
+        if (!usedKeys.has(s.setting_key)) {
+          displaySettings.push(s);
+          usedKeys.add(s.setting_key);
+        }
+      });
+
+      setSettings(displaySettings);
       setFormData(initialData);
     } catch (error: any) {
       toast({

@@ -155,23 +155,32 @@ const AdminCategories = () => {
     setUploading(key);
     setUploadProgress(0);
     try {
-      const { compressImage } = await import("@/lib/utils");
-      
-      const progressInterval = setInterval(() => {
-        setUploadProgress(p => p !== null && p < 90 ? p + 15 : p);
-      }, 100);
+      const storageRef = ref(storage, `categories/${Date.now()}_${file.name}`);
+      const uploadTask = uploadBytesResumable(storageRef, file);
 
-      const base64String = await compressImage(file, 800);
-      
-      clearInterval(progressInterval);
-      setUploadProgress(100);
-
-      if (base64String.length > 900000) {
-        throw new Error("Image is still too large after compression. Please upload a smaller image.");
-      }
-
-      setEditForm({ ...editForm, image: base64String });
-      toast({ title: "Image ready", description: "Image optimized and ready to save." });
+      uploadTask.on(
+        "state_changed",
+        (snapshot) => {
+          const progress = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+          setUploadProgress(progress);
+        },
+        (error) => {
+          console.error("Upload error:", error);
+          toast({
+            title: "Upload failed",
+            description: error.message,
+            variant: "destructive",
+          });
+          setUploading(null);
+        },
+        async () => {
+          const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+          setEditForm({ ...editForm, image: downloadURL });
+          setUploading(null);
+          setUploadProgress(null);
+          toast({ title: "Image uploaded", description: "Category image saved to cloud storage." });
+        }
+      );
     } catch (error: any) {
       console.error("Image processing error:", error);
       toast({
@@ -179,9 +188,8 @@ const AdminCategories = () => {
         description: error.message || "Failed to process image.",
         variant: "destructive",
       });
-    } finally {
       setUploading(null);
-      setUploadProgress(null);
+    } finally {
       if (fileInputRefs.current[key]) fileInputRefs.current[key]!.value = '';
     }
   };
