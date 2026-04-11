@@ -65,10 +65,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       // Update last login for analytics
-      const { setDoc, doc, serverTimestamp } = await import("firebase/firestore");
-      await setDoc(doc(db, "users", userCredential.user.uid), {
-        last_login: serverTimestamp()
-      }, { merge: true });
+      try {
+        const { setDoc, doc, serverTimestamp } = await import("firebase/firestore");
+        await setDoc(doc(db, "users", userCredential.user.uid), {
+          last_login: serverTimestamp()
+        }, { merge: true });
+      } catch (analyticsError) {
+        console.warn("Could not update last login analytics:", analyticsError);
+        // We don't return this error as it shouldn't block the actual login
+      }
       return { error: null };
     } catch (error) {
       return { error: error as Error };

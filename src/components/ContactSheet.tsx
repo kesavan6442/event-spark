@@ -67,7 +67,7 @@ const ContactSheet = ({ children }: ContactSheetProps) => {
   return (
     <Sheet>
       <SheetTrigger asChild>{children}</SheetTrigger>
-      <SheetContent className="bg-gradient-to-b from-maroon to-maroon/95 border-saffron/20">
+      <SheetContent className="bg-gradient-to-b from-maroon to-maroon/95 border-saffron/20 overflow-y-auto">
         <SheetHeader>
           <SheetTitle className="text-primary-foreground font-serif text-2xl flex items-center gap-3">
             <img 
