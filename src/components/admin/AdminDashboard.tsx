@@ -22,8 +22,6 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
     totalUsers: 0,
     recentBookings: [] as any[],
     recentUsers: [] as any[],
-    totalRevenue: 0,
-    conversionRate: 0,
     topServices: [] as { name: string, count: number }[],
     chartData: [] as { label: string, value: number }[]
   });
@@ -65,17 +63,8 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
 
           timelineData[label] = (timelineData[label] || 0) + 1;
 
-          // Revenue parsing from notes: looking for ₹ symbol followed by numbers
-          const priceStr = b.notes?.match(/₹([\d,]+)/)?.[1]?.replace(/,/g, '');
-          const price = priceStr ? parseInt(priceStr) : 0;
-          
-          if (b.status === 'confirmed' || b.status === 'completed') {
-            revenue += price || 25000;
-            convertedCount++;
-          }
-
           const sName = b.service_name || "General Inquiry";
-          serviceCounts[sName] = (serviceCounts[sName] || 0) + 1;
+          serviceCounts[sName] = (sName !== "General Inquiry") ? (serviceCounts[sName] || 0) + 1 : serviceCounts[sName];
         });
 
         const chartData = Object.entries(timelineData)
@@ -98,8 +87,6 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
           totalUsers: usersCount,
           recentBookings: recent,
           recentUsers: recentUsers,
-          totalRevenue: revenue,
-          conversionRate: totalBookings > 0 ? Math.round((convertedCount / totalBookings) * 100) : 0,
           topServices,
           chartData
         });
@@ -115,8 +102,6 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
 
   const statCards = [
     { label: "Total Bookings", value: stats.bookings, icon: CalendarDays, color: "text-blue-500", bg: "bg-blue-500/10" },
-    { label: "Est. Revenue", value: `₹${stats.totalRevenue.toLocaleString()}`, icon: TrendingUp, color: "text-green-500", bg: "bg-green-500/10" },
-    { label: "Conversion", value: `${stats.conversionRate}%`, icon: Sparkles, color: "text-saffron", bg: "bg-saffron/10" },
     { label: "Total Users", value: stats.totalUsers, icon: Users, color: "text-purple-500", bg: "bg-purple-500/10" },
   ];
 
@@ -131,7 +116,7 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
   return (
     <div className="space-y-8">
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {statCards.map((stat, i) => (
           <motion.div
             key={stat.label}
@@ -179,36 +164,85 @@ const AdminDashboard = ({ onTabChange }: { onTabChange?: (tab: string) => void }
           </div>
         </div>
 
-        <div className="h-[300px] w-full flex items-end gap-2 md:gap-4 px-4 pb-8 border-b border-border/50">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-6 px-4 pb-8 border-b border-border/50">
           <AnimatePresence mode="wait">
             <motion.div 
               key={timeFilter}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="w-full h-full flex items-end gap-2 md:gap-4"
+              className="contents"
             >
               {stats.chartData.map((item, i) => {
                 const maxVal = Math.max(...stats.chartData.map(d => d.value), 1);
-                const height = (item.value / maxVal) * 100;
+                const percentage = (item.value / maxVal) * 100;
+                
+                const colors = [
+                  { stroke: "#8b5cf6", bg: "rgba(139, 92, 246, 0.1)" }, // Purple
+                  { stroke: "#ec4899", bg: "rgba(236, 72, 153, 0.1)" }, // Pink
+                  { stroke: "#06b6d4", bg: "rgba(6, 182, 212, 0.1)" }, // Cyan
+                  { stroke: "#f97316", bg: "rgba(249, 115, 22, 0.1)" }, // Orange
+                  { stroke: "#10b981", bg: "rgba(16, 185, 129, 0.1)" }, // Emerald
+                ];
+                const color = colors[i % colors.length];
+
+                // SVG Circle properties
+                const radius = 35;
+                const circumference = 2 * Math.PI * radius;
+                const offset = circumference - (percentage / 100) * circumference;
+
                 return (
-                  <div key={i} className="flex-1 flex flex-col items-center gap-3 group relative h-full justify-end">
-                    <div className="absolute -top-10 opacity-0 group-hover:opacity-100 transition-opacity bg-primary text-white text-xs px-2 py-1 rounded shadow-lg pointer-events-none">
-                      {item.value} bookings
+                  <motion.div 
+                    key={i} 
+                    initial={{ scale: 0.8, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ delay: i * 0.05 }}
+                    className="flex flex-col items-center gap-3"
+                  >
+                    <div className="relative w-24 h-24 flex items-center justify-center">
+                      {/* Background Track */}
+                      <svg className="absolute w-full h-full -rotate-90">
+                        <circle
+                          cx="48"
+                          cy="48"
+                          r={radius}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="8"
+                          className="text-muted/20"
+                        />
+                        {/* Progress Circle */}
+                        <motion.circle
+                          cx="48"
+                          cy="48"
+                          r={radius}
+                          fill="none"
+                          stroke={color.stroke}
+                          strokeWidth="8"
+                          strokeDasharray={circumference}
+                          initial={{ strokeDashoffset: circumference }}
+                          animate={{ strokeDashoffset: offset }}
+                          transition={{ duration: 1, delay: i * 0.1, ease: "easeOut" }}
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <div className="flex flex-col items-center">
+                        <span className="text-xl font-bold text-foreground leading-none">
+                          {item.value}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground font-bold uppercase mt-1">
+                          {Math.round(percentage)}%
+                        </span>
+                      </div>
                     </div>
-                    <motion.div 
-                      initial={{ height: 0 }}
-                      animate={{ height: `${height}%` }}
-                      className="w-full max-w-[40px] bg-gradient-gold rounded-t-lg shadow-glow-sm group-hover:shadow-glow transition-all"
-                    />
-                    <span className="text-[10px] md:text-xs font-medium text-muted-foreground rotate-45 md:rotate-0 origin-left md:origin-center truncate max-w-[60px]">
+                    <span className="text-xs font-bold text-muted-foreground whitespace-nowrap">
                       {item.label}
                     </span>
-                  </div>
+                  </motion.div>
                 );
               })}
               {stats.chartData.length === 0 && (
-                <div className="w-full flex items-center justify-center text-muted-foreground italic h-full">
+                <div className="col-span-full py-20 text-center text-muted-foreground italic w-full">
                   No data for this period yet.
                 </div>
               )}

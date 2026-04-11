@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import { Check, ArrowLeft, Calendar, Clock, User, Phone, MapPin, Navigation, Users, MessageSquare } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
 import { collection, addDoc, getDocs, query, where, Timestamp } from "firebase/firestore";
@@ -24,6 +25,7 @@ const Booking = () => {
   const [searchParams] = useSearchParams();
   const serviceName = searchParams.get("service") || "";
   const { toast } = useToast();
+  const { user, isLoading: isAuthLoading } = useAuth();
   
   const serviceCategory = useMemo(() => getServiceCategory(serviceName), [serviceName]);
   
@@ -111,6 +113,7 @@ const Booking = () => {
         event_time: formData.time,
         notes: notes || null,
         status: "pending",
+        user_id: user?.uid || null,
         created_at: Timestamp.now(),
         updated_at: Timestamp.now()
       });
@@ -180,6 +183,58 @@ const Booking = () => {
           </motion.div>
         </div>
         
+        <Footer />
+      </div>
+    );
+  }
+
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex flex-col bg-background">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center px-4 pt-20">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="text-center bg-card p-10 rounded-3xl shadow-xl max-w-md border border-border"
+          >
+            <div className="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-6">
+              <User className="w-10 h-10 text-primary" />
+            </div>
+            <h2 className="text-2xl font-serif font-bold text-foreground mb-3">
+              Login Required
+            </h2>
+            <p className="text-muted-foreground mb-8">
+              Please login to continue with your booking.
+            </p>
+            <div className="flex flex-col gap-3">
+              <Link
+                to={`/auth?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                className="w-full py-4 bg-gradient-accent text-accent-foreground rounded-xl font-bold hover:opacity-90 transition-all shadow-lg"
+              >
+                Login to Continue
+              </Link>
+              <Link
+                to="/services"
+                className="text-sm text-muted-foreground hover:text-primary transition-colors"
+              >
+                Browse Services
+              </Link>
+            </div>
+          </motion.div>
+        </div>
         <Footer />
       </div>
     );

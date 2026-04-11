@@ -87,9 +87,11 @@ export async function getCategorySettings(categoryKey: string): Promise<Category
 
 /** Fetch total user count from "users" collection */
 export async function getUsersCount(): Promise<number> {
+  const { getCountFromServer } = await import("firebase/firestore");
   try {
-    const snap = await getDocs(collection(db, "users"));
-    return snap.size;
+    const coll = collection(db, "users");
+    const snapshot = await getCountFromServer(coll);
+    return snapshot.data().count;
   } catch (error) {
     console.error("Error fetching users count:", error);
     return 0;
